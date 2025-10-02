@@ -1,0 +1,10 @@
+pre-commit:
+  parallel: true
+  commands:
+    type-check:
+      run: npm run type-check
+    lint:
+      glob: "*.{ts,tsx}"
+      run: npm run lint:check
+    test:
+      run: npm run test

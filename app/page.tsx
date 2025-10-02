@@ -1,0 +1,95 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+
+export default function Home() {
+  const [menuData, setMenuData] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [year, setYear] = useState<number>(new Date().getFullYear());
+  const [month, setMonth] = useState<number>(new Date().getMonth() + 1);
+
+  useEffect(() => {
+    fetchMenu();
+  }, [year, month]);
+
+  const fetchMenu = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/menu?year=${year}&month=${month}`);
+      if (!response.ok) {
+        throw new Error('Failed to fetch menu');
+      }
+      const data = await response.json();
+      setMenuData(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'An error occurred');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div style={{ padding: '2rem', maxWidth: '1200px', margin: '0 auto' }}>
+      <h1 style={{ marginBottom: '2rem' }}>School Menu Calendar</h1>
+
+      <div style={{ marginBottom: '2rem', display: 'flex', gap: '1rem', alignItems: 'center' }}>
+        <label>
+          Year:
+          <input
+            type="number"
+            value={year}
+            onChange={(e) => setYear(parseInt(e.target.value, 10))}
+            style={{ marginLeft: '0.5rem', padding: '0.5rem', fontSize: '1rem' }}
+          />
+        </label>
+        <label>
+          Month:
+          <input
+            type="number"
+            min="1"
+            max="12"
+            value={month}
+            onChange={(e) => setMonth(parseInt(e.target.value, 10))}
+            style={{ marginLeft: '0.5rem', padding: '0.5rem', fontSize: '1rem' }}
+          />
+        </label>
+        <button
+          onClick={fetchMenu}
+          style={{
+            padding: '0.5rem 1rem',
+            fontSize: '1rem',
+            cursor: 'pointer',
+            backgroundColor: '#0070f3',
+            color: 'white',
+            border: 'none',
+            borderRadius: '4px',
+          }}
+        >
+          Refresh
+        </button>
+      </div>
+
+      {loading && <p>Loading...</p>}
+      {error && <p style={{ color: 'red' }}>Error: {error}</p>}
+
+      {!loading && !error && menuData && (
+        <div>
+          <h2>JSON Response:</h2>
+          <pre
+            style={{
+              backgroundColor: '#f5f5f5',
+              padding: '1rem',
+              borderRadius: '4px',
+              overflow: 'auto',
+              fontSize: '0.875rem',
+            }}
+          >
+            {JSON.stringify(menuData, null, 2)}
+          </pre>
+        </div>
+      )}
+    </div>
+  );
+}

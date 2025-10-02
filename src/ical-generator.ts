@@ -1,0 +1,46 @@
+import { createEvents, type EventAttributes } from 'ics';
+import type { DailyMenus } from './types';
+
+export function generateICalFromMenu(menus: DailyMenus, year: number, month: number): string {
+  const events: EventAttributes[] = [];
+
+  for (const [dateStr, dayMenu] of Object.entries(menus)) {
+    // Skip days with no menu items
+    if (Object.keys(dayMenu.categories).length === 0) {
+      continue;
+    }
+
+    // Parse date (format: YYYY-MM-DD)
+    const [y, m, d] = dateStr.split('-').map(Number);
+
+    // Build description from categories
+    const description = Object.entries(dayMenu.categories)
+      .map(([category, items]) => {
+        if (items.length === 0) return '';
+        return `${category}:\n${items.map((item) => `  - ${item}`).join('\n')}`;
+      })
+      .filter(Boolean)
+      .join('\n\n');
+
+    // Create all-day event for lunch menu
+    events.push({
+      start: [y, m, d],
+      duration: { days: 1 },
+      title: `School Lunch Menu - ${dayMenu.dayOfWeek}`,
+      description: description,
+      status: 'CONFIRMED',
+      busyStatus: 'FREE',
+      transp: 'TRANSPARENT',
+      categories: ['School', 'Lunch Menu'],
+      classification: 'PUBLIC',
+    });
+  }
+
+  const { error, value } = createEvents(events);
+
+  if (error) {
+    throw new Error(`Failed to generate iCal: ${error.message}`);
+  }
+
+  return value || '';
+}
