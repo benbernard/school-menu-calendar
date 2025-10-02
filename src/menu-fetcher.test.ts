@@ -39,7 +39,7 @@ describe('MenuFetcher', () => {
         'Chicken Corndog',
         'Yogurt Combo',
       ]);
-      expect(result['2025-10-01'].categories['Vegetables']).toEqual(['Red/Orange Veggies']);
+      expect(result['2025-10-01'].categories.Vegetables).toEqual(['Red/Orange Veggies']);
     });
 
     it('should handle special days with notes', async () => {
