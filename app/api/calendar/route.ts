@@ -11,7 +11,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const fetcher = new MenuFetcher();
-    const menus = await fetcher.fetchMenu(year, month);
+    const menus = await fetcher.fetchMenuWithSurroundingMonths(year, month);
     const icalData = generateICalFromMenu(menus, year, month);
 
     return new NextResponse(icalData, {

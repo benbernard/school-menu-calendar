@@ -9,16 +9,18 @@ export default function Home() {
   const [year, setYear] = useState<number>(new Date().getFullYear());
   const [month, setMonth] = useState<number>(new Date().getMonth() + 1);
   const [copied, setCopied] = useState(false);
+  const [includeSurrounding, setIncludeSurrounding] = useState(true);
 
   useEffect(() => {
     fetchMenu();
-  }, [year, month]);
+  }, [year, month, includeSurrounding]);
 
   const fetchMenu = async () => {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch(`/api/menu?year=${year}&month=${month}`);
+      const url = `/api/menu?year=${year}&month=${month}&includeSurrounding=${includeSurrounding}`;
+      const response = await fetch(url);
       if (!response.ok) {
         throw new Error('Failed to fetch menu');
       }
@@ -55,55 +57,66 @@ export default function Home() {
     <div style={{ padding: '2rem', maxWidth: '1200px', margin: '0 auto' }}>
       <h1 style={{ marginBottom: '2rem' }}>School Menu Calendar</h1>
 
-      <div style={{ marginBottom: '2rem', display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
-        <label>
-          Year:
+      <div style={{ marginBottom: '2rem' }}>
+        <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap', marginBottom: '1rem' }}>
+          <label>
+            Year:
+            <input
+              type="number"
+              value={year}
+              onChange={(e) => setYear(parseInt(e.target.value, 10))}
+              style={{ marginLeft: '0.5rem', padding: '0.5rem', fontSize: '1rem' }}
+            />
+          </label>
+          <label>
+            Month:
+            <input
+              type="number"
+              min="1"
+              max="12"
+              value={month}
+              onChange={(e) => setMonth(parseInt(e.target.value, 10))}
+              style={{ marginLeft: '0.5rem', padding: '0.5rem', fontSize: '1rem' }}
+            />
+          </label>
+          <button
+            onClick={fetchMenu}
+            style={{
+              padding: '0.5rem 1rem',
+              fontSize: '1rem',
+              cursor: 'pointer',
+              backgroundColor: '#0070f3',
+              color: 'white',
+              border: 'none',
+              borderRadius: '4px',
+            }}
+          >
+            Refresh
+          </button>
+          <button
+            onClick={copyCalendarUrl}
+            style={{
+              padding: '0.5rem 1rem',
+              fontSize: '1rem',
+              cursor: 'pointer',
+              backgroundColor: copied ? '#10b981' : '#6b7280',
+              color: 'white',
+              border: 'none',
+              borderRadius: '4px',
+            }}
+          >
+            {copied ? '✓ Copied!' : '📅 Copy ICS URL'}
+          </button>
+        </div>
+        <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           <input
-            type="number"
-            value={year}
-            onChange={(e) => setYear(parseInt(e.target.value, 10))}
-            style={{ marginLeft: '0.5rem', padding: '0.5rem', fontSize: '1rem' }}
+            type="checkbox"
+            checked={includeSurrounding}
+            onChange={(e) => setIncludeSurrounding(e.target.checked)}
+            style={{ width: '1rem', height: '1rem', cursor: 'pointer' }}
           />
+          Include surrounding months
         </label>
-        <label>
-          Month:
-          <input
-            type="number"
-            min="1"
-            max="12"
-            value={month}
-            onChange={(e) => setMonth(parseInt(e.target.value, 10))}
-            style={{ marginLeft: '0.5rem', padding: '0.5rem', fontSize: '1rem' }}
-          />
-        </label>
-        <button
-          onClick={fetchMenu}
-          style={{
-            padding: '0.5rem 1rem',
-            fontSize: '1rem',
-            cursor: 'pointer',
-            backgroundColor: '#0070f3',
-            color: 'white',
-            border: 'none',
-            borderRadius: '4px',
-          }}
-        >
-          Refresh
-        </button>
-        <button
-          onClick={copyCalendarUrl}
-          style={{
-            padding: '0.5rem 1rem',
-            fontSize: '1rem',
-            cursor: 'pointer',
-            backgroundColor: copied ? '#10b981' : '#6b7280',
-            color: 'white',
-            border: 'none',
-            borderRadius: '4px',
-          }}
-        >
-          {copied ? '✓ Copied!' : '📅 Copy ICS URL'}
-        </button>
       </div>
 
       {loading && <p>Loading...</p>}

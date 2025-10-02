@@ -23,6 +23,30 @@ export class MenuFetcher {
     return this.parseMenuData(data);
   }
 
+  async fetchMenuWithSurroundingMonths(year: number, month: number): Promise<DailyMenus> {
+    // Calculate previous month
+    const prevMonth = month === 1 ? 12 : month - 1;
+    const prevYear = month === 1 ? year - 1 : year;
+
+    // Calculate next month
+    const nextMonth = month === 12 ? 1 : month + 1;
+    const nextYear = month === 12 ? year + 1 : year;
+
+    // Fetch all three months in parallel
+    const [prevData, currentData, nextData] = await Promise.all([
+      this.fetchMenu(prevYear, prevMonth),
+      this.fetchMenu(year, month),
+      this.fetchMenu(nextYear, nextMonth),
+    ]);
+
+    // Merge all data
+    return {
+      ...prevData,
+      ...currentData,
+      ...nextData,
+    };
+  }
+
   private httpsGet(url: string): Promise<string> {
     return new Promise((resolve, reject) => {
       https
@@ -55,6 +79,10 @@ export class MenuFetcher {
     const response: MenuApiResponse = JSON.parse(data);
     const days = response.data;
     const dailyMenus: DailyMenus = {};
+
+    if (!days || !Array.isArray(days)) {
+      return dailyMenus;
+    }
 
     days.forEach((dayData) => {
       const date = dayData.day;

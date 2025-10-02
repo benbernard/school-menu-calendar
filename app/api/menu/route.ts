@@ -7,10 +7,13 @@ export async function GET(request: NextRequest) {
 
   const year = parseInt(searchParams.get('year') || '', 10) || now.getFullYear();
   const month = parseInt(searchParams.get('month') || '', 10) || now.getMonth() + 1;
+  const includeSurrounding = searchParams.get('includeSurrounding') !== 'false';
 
   try {
     const fetcher = new MenuFetcher();
-    const menus = await fetcher.fetchMenu(year, month);
+    const menus = includeSurrounding
+      ? await fetcher.fetchMenuWithSurroundingMonths(year, month)
+      : await fetcher.fetchMenu(year, month);
 
     return NextResponse.json(menus, {
       headers: {
