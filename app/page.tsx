@@ -8,6 +8,7 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null);
   const [year, setYear] = useState<number>(new Date().getFullYear());
   const [month, setMonth] = useState<number>(new Date().getMonth() + 1);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     fetchMenu();
@@ -30,11 +31,31 @@ export default function Home() {
     }
   };
 
+  const copyCalendarUrl = async () => {
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentMonth = now.getMonth() + 1;
+
+    // If it's the current month, don't include year/month params
+    const baseUrl = `${window.location.origin}/api/calendar`;
+    const url = (year === currentYear && month === currentMonth)
+      ? baseUrl
+      : `${baseUrl}?year=${year}&month=${month}`;
+
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch (err) {
+      console.error('Failed to copy:', err);
+    }
+  };
+
   return (
     <div style={{ padding: '2rem', maxWidth: '1200px', margin: '0 auto' }}>
       <h1 style={{ marginBottom: '2rem' }}>School Menu Calendar</h1>
 
-      <div style={{ marginBottom: '2rem', display: 'flex', gap: '1rem', alignItems: 'center' }}>
+      <div style={{ marginBottom: '2rem', display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
         <label>
           Year:
           <input
@@ -68,6 +89,20 @@ export default function Home() {
           }}
         >
           Refresh
+        </button>
+        <button
+          onClick={copyCalendarUrl}
+          style={{
+            padding: '0.5rem 1rem',
+            fontSize: '1rem',
+            cursor: 'pointer',
+            backgroundColor: copied ? '#10b981' : '#6b7280',
+            color: 'white',
+            border: 'none',
+            borderRadius: '4px',
+          }}
+        >
+          {copied ? '✓ Copied!' : '📅 Copy ICS URL'}
         </button>
       </div>
 
