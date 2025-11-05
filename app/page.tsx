@@ -1,7 +1,10 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
-import { useSearchParams, useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import CalendarView from './components/CalendarView';
+import type { DailyMenus } from '@/src/types';
 
 const DEFAULT_ORG_ID = 213;
 const DEFAULT_SITE_ID = 1593;
@@ -19,29 +22,46 @@ interface Menu {
   public_name?: string;
 }
 
+// Helper to read URL params on client side
+function getUrlParamNumber(key: string, defaultValue: number): number {
+  if (typeof window === 'undefined') return defaultValue;
+  const params = new URLSearchParams(window.location.search);
+  const value = params.get(key);
+  if (!value) return defaultValue;
+  const parsed = parseInt(value, 10);
+  return isNaN(parsed) ? defaultValue : parsed;
+}
+
+function getUrlParams(key: string): string[] {
+  if (typeof window === 'undefined') return [];
+  const params = new URLSearchParams(window.location.search);
+  return params.getAll(key);
+}
+
+// Custom hook to create state initialized from URL param
+function useStateWithUrlParam(key: string, defaultValue: number) {
+  return useState<number>(() => getUrlParamNumber(key, defaultValue));
+}
+
 function HomeContent() {
   const router = useRouter();
-  const searchParams = useSearchParams();
 
-  const [menuData, setMenuData] = useState<any>(null);
+  // Debug: Log when component mounts
+  useEffect(() => {
+    console.log('HomeContent mounted');
+  }, []);
+
+  const [menuData, setMenuData] = useState<DailyMenus | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Read initial values from URL params
-  const [year, setYear] = useState<number>(
-    parseInt(searchParams.get('year') || '', 10) || new Date().getFullYear()
-  );
-  const [month, setMonth] = useState<number>(
-    parseInt(searchParams.get('month') || '', 10) || new Date().getMonth() + 1
-  );
-  const [orgId] = useState<number>(
-    parseInt(searchParams.get('orgId') || '', 10) || DEFAULT_ORG_ID
-  );
-  const [siteId, setSiteId] = useState<number>(
-    parseInt(searchParams.get('siteId') || '', 10) || DEFAULT_SITE_ID
-  );
+  // Read initial values from URL params on mount
+  const [year, setYear] = useStateWithUrlParam('year', new Date().getFullYear());
+  const [month, setMonth] = useStateWithUrlParam('month', new Date().getMonth() + 1);
+  const [orgId] = useStateWithUrlParam('orgId', DEFAULT_ORG_ID);
+  const [siteId, setSiteId] = useStateWithUrlParam('siteId', DEFAULT_SITE_ID);
   const [menuIds, setMenuIds] = useState<number[]>(() => {
-    const menuIdParams = searchParams.getAll('menuId');
+    const menuIdParams = getUrlParams('menuId');
     if (menuIdParams.length > 0) {
       return menuIdParams
         .map((id) => parseInt(id, 10))
@@ -301,18 +321,16 @@ function HomeContent() {
 
       {!loading && !error && menuData && (
         <div>
-          <h2>JSON Response:</h2>
-          <pre
-            style={{
-              backgroundColor: '#f5f5f5',
-              padding: '1rem',
-              borderRadius: '4px',
-              overflow: 'auto',
-              fontSize: '0.875rem',
-            }}
-          >
-            {JSON.stringify(menuData, null, 2)}
-          </pre>
+          <div style={{ marginBottom: '1rem' }}>
+            <Link
+              href={`/debug?siteId=${siteId}&menuIds=${menuIds.join(',')}&year=${year}&month=${month}${includeSurrounding ? '&includeSurrounding=true' : ''}`}
+              style={{ color: '#1976d2', textDecoration: 'none', fontSize: '0.875rem' }}
+            >
+              View Raw JSON Data →
+            </Link>
+          </div>
+
+          <CalendarView menuData={menuData} year={year} month={month} />
         </div>
       )}
     </div>
@@ -320,9 +338,5 @@ function HomeContent() {
 }
 
 export default function Home() {
-  return (
-    <Suspense fallback={<div style={{ padding: '2rem' }}>Loading...</div>}>
-      <HomeContent />
-    </Suspense>
-  );
+  return <HomeContent />;
 }

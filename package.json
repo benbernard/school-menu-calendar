@@ -28,15 +28,18 @@
     "@biomejs/biome": "^2.2.5",
     "@types/node": "^24.6.2",
     "@types/react": "^19.2.0",
+    "@types/react-big-calendar": "^1.16.3",
     "@types/react-dom": "^19.2.0",
     "lefthook": "^1.13.6",
     "typescript": "^5.9.3",
     "vitest": "^3.2.4"
   },
   "dependencies": {
+    "date-fns": "^4.1.0",
     "ics": "^3.8.1",
     "next": "^15.5.4",
     "react": "^19.2.0",
+    "react-big-calendar": "^1.19.4",
     "react-dom": "^19.2.0"
   }
 }
