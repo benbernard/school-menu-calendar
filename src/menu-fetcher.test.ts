@@ -122,5 +122,139 @@ describe('MenuFetcher', () => {
       // @ts-expect-error - accessing private property for testing
       expect(fetcher.menuIds).toEqual([777]);
     });
+
+    it('should accept multiple menuIds', () => {
+      const fetcher = new MenuFetcher({
+        menuIds: [111, 222, 333],
+      });
+      // @ts-expect-error - accessing private property for testing
+      expect(fetcher.menuIds).toEqual([111, 222, 333]);
+    });
+
+    it('should prefer menuIds over menuId when both provided', () => {
+      const fetcher = new MenuFetcher({
+        menuId: 777,
+        menuIds: [111, 222],
+      });
+      // @ts-expect-error - accessing private property for testing
+      expect(fetcher.menuIds).toEqual([111, 222]);
+    });
+  });
+
+  describe('mergeMenus', () => {
+    it('should merge menus from multiple sources', () => {
+      const menu1 = {
+        '2025-10-01': {
+          date: '2025-10-01',
+          dayOfWeek: 'Wednesday',
+          categories: {
+            'Lunch Entree': ['Pizza', 'Burger'],
+            Vegetables: ['Carrots'],
+          },
+        },
+      };
+
+      const menu2 = {
+        '2025-10-01': {
+          date: '2025-10-01',
+          dayOfWeek: 'Wednesday',
+          categories: {
+            Breakfast: ['Pancakes', 'Waffles'],
+            Vegetables: ['Broccoli'],
+          },
+        },
+      };
+
+      const fetcher = new MenuFetcher();
+      // @ts-expect-error - accessing private method for testing
+      const result = fetcher.mergeMenus([menu1, menu2]);
+
+      expect(result['2025-10-01'].categories['Lunch Entree']).toEqual(['Pizza', 'Burger']);
+      expect(result['2025-10-01'].categories.Breakfast).toEqual(['Pancakes', 'Waffles']);
+      expect(result['2025-10-01'].categories.Vegetables).toEqual(['Carrots', 'Broccoli']);
+    });
+
+    it('should deduplicate identical items', () => {
+      const menu1 = {
+        '2025-10-01': {
+          date: '2025-10-01',
+          dayOfWeek: 'Wednesday',
+          categories: {
+            Sides: ['Milk', 'Apple'],
+          },
+        },
+      };
+
+      const menu2 = {
+        '2025-10-01': {
+          date: '2025-10-01',
+          dayOfWeek: 'Wednesday',
+          categories: {
+            Sides: ['Milk', 'Orange'],
+          },
+        },
+      };
+
+      const fetcher = new MenuFetcher();
+      // @ts-expect-error - accessing private method for testing
+      const result = fetcher.mergeMenus([menu1, menu2]);
+
+      expect(result['2025-10-01'].categories.Sides).toEqual(['Milk', 'Apple', 'Orange']);
+    });
+
+    it('should merge notes from multiple menus', () => {
+      const menu1 = {
+        '2025-10-01': {
+          date: '2025-10-01',
+          dayOfWeek: 'Wednesday',
+          categories: {},
+          note: 'Early Dismissal',
+        },
+      };
+
+      const menu2 = {
+        '2025-10-01': {
+          date: '2025-10-01',
+          dayOfWeek: 'Wednesday',
+          categories: {},
+          note: 'Half Day',
+        },
+      };
+
+      const fetcher = new MenuFetcher();
+      // @ts-expect-error - accessing private method for testing
+      const result = fetcher.mergeMenus([menu1, menu2]);
+
+      expect(result['2025-10-01'].note).toBe('Early Dismissal, Half Day');
+    });
+
+    it('should handle menus with different dates', () => {
+      const menu1 = {
+        '2025-10-01': {
+          date: '2025-10-01',
+          dayOfWeek: 'Wednesday',
+          categories: {
+            Lunch: ['Pizza'],
+          },
+        },
+      };
+
+      const menu2 = {
+        '2025-10-02': {
+          date: '2025-10-02',
+          dayOfWeek: 'Thursday',
+          categories: {
+            Lunch: ['Tacos'],
+          },
+        },
+      };
+
+      const fetcher = new MenuFetcher();
+      // @ts-expect-error - accessing private method for testing
+      const result = fetcher.mergeMenus([menu1, menu2]);
+
+      expect(result['2025-10-01'].categories.Lunch).toEqual(['Pizza']);
+      expect(result['2025-10-02'].categories.Lunch).toEqual(['Tacos']);
+    });
   });
 });

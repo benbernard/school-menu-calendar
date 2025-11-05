@@ -162,4 +162,105 @@ describe('generateICalFromMenu', () => {
     expect(result).toContain('Lunch Entree:');
     expect(result).toContain('Vegetables:');
   });
+
+  it('should place entree categories first in description', () => {
+    const mockMenus: DailyMenus = {
+      '2025-10-01': {
+        date: '2025-10-01',
+        dayOfWeek: 'Wednesday',
+        categories: {
+          Sides: ['Milk', 'Apple'],
+          Vegetables: ['Carrots', 'Broccoli'],
+          'Lunch Entree': ['Pizza', 'Burger'],
+          Fruit: ['Orange'],
+        },
+      },
+    };
+
+    const result = generateICalFromMenu(mockMenus, 2025, 10);
+
+    // Extract the description section
+    const descriptionMatch = result.match(/DESCRIPTION:(.*?)(?=\r?\n[A-Z]+:|$)/s);
+    expect(descriptionMatch).toBeTruthy();
+
+    if (descriptionMatch) {
+      const description = descriptionMatch[1];
+
+      // Find positions of each category
+      const entreePos = description.indexOf('Lunch Entree:');
+      const sidesPos = description.indexOf('Sides:');
+      const veggiesPos = description.indexOf('Vegetables:');
+      const fruitPos = description.indexOf('Fruit:');
+
+      // Entree should come before all other categories
+      expect(entreePos).toBeGreaterThan(-1);
+      expect(entreePos).toBeLessThan(sidesPos);
+      expect(entreePos).toBeLessThan(veggiesPos);
+      expect(entreePos).toBeLessThan(fruitPos);
+    }
+  });
+
+  it('should handle multiple entree categories and place them first', () => {
+    const mockMenus: DailyMenus = {
+      '2025-10-01': {
+        date: '2025-10-01',
+        dayOfWeek: 'Wednesday',
+        categories: {
+          Sides: ['Milk'],
+          'Breakfast Entree': ['Pancakes'],
+          Vegetables: ['Carrots'],
+          'Lunch Entree': ['Pizza'],
+        },
+      },
+    };
+
+    const result = generateICalFromMenu(mockMenus, 2025, 10);
+
+    const descriptionMatch = result.match(/DESCRIPTION:(.*?)(?=\r?\n[A-Z]+:|$)/s);
+    expect(descriptionMatch).toBeTruthy();
+
+    if (descriptionMatch) {
+      const description = descriptionMatch[1];
+
+      const lunchEntreePos = description.indexOf('Lunch Entree:');
+      const breakfastEntreePos = description.indexOf('Breakfast Entree:');
+      const sidesPos = description.indexOf('Sides:');
+      const veggiesPos = description.indexOf('Vegetables:');
+
+      // Both entree categories should come before non-entree categories
+      expect(lunchEntreePos).toBeLessThan(sidesPos);
+      expect(lunchEntreePos).toBeLessThan(veggiesPos);
+      expect(breakfastEntreePos).toBeLessThan(sidesPos);
+      expect(breakfastEntreePos).toBeLessThan(veggiesPos);
+    }
+  });
+
+  it('should sort case-insensitively for entree categories', () => {
+    const mockMenus: DailyMenus = {
+      '2025-10-01': {
+        date: '2025-10-01',
+        dayOfWeek: 'Wednesday',
+        categories: {
+          Sides: ['Milk'],
+          'LUNCH ENTREE': ['Pizza'],
+          Vegetables: ['Carrots'],
+        },
+      },
+    };
+
+    const result = generateICalFromMenu(mockMenus, 2025, 10);
+
+    const descriptionMatch = result.match(/DESCRIPTION:(.*?)(?=\r?\n[A-Z]+:|$)/s);
+    expect(descriptionMatch).toBeTruthy();
+
+    if (descriptionMatch) {
+      const description = descriptionMatch[1];
+
+      const entreePos = description.indexOf('LUNCH ENTREE:');
+      const sidesPos = description.indexOf('Sides:');
+
+      // Entree should come first even with different casing
+      expect(entreePos).toBeLessThan(sidesPos);
+    }
+  });
 });
