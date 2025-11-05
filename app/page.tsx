@@ -1,25 +1,131 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useSearchParams, useRouter } from 'next/navigation';
+
+const DEFAULT_ORG_ID = 213;
+const DEFAULT_SITE_ID = 1593;
+const DEFAULT_MENU_ID = 114620;
+
+interface Site {
+  id: number;
+  name: string;
+}
+
+interface Menu {
+  id: number;
+  name: string;
+  custom_name?: string;
+  public_name?: string;
+}
 
 export default function Home() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
   const [menuData, setMenuData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [year, setYear] = useState<number>(new Date().getFullYear());
-  const [month, setMonth] = useState<number>(new Date().getMonth() + 1);
+
+  // Read initial values from URL params
+  const [year, setYear] = useState<number>(
+    parseInt(searchParams.get('year') || '', 10) || new Date().getFullYear()
+  );
+  const [month, setMonth] = useState<number>(
+    parseInt(searchParams.get('month') || '', 10) || new Date().getMonth() + 1
+  );
+  const [orgId] = useState<number>(
+    parseInt(searchParams.get('orgId') || '', 10) || DEFAULT_ORG_ID
+  );
+  const [siteId, setSiteId] = useState<number>(
+    parseInt(searchParams.get('siteId') || '', 10) || DEFAULT_SITE_ID
+  );
+  const [menuId, setMenuId] = useState<number>(
+    parseInt(searchParams.get('menuId') || '', 10) || DEFAULT_MENU_ID
+  );
   const [copied, setCopied] = useState(false);
   const [includeSurrounding, setIncludeSurrounding] = useState(true);
 
+  const [sites, setSites] = useState<Site[]>([]);
+  const [menus, setMenus] = useState<Menu[]>([]);
+  const [loadingSites, setLoadingSites] = useState(true);
+  const [loadingMenus, setLoadingMenus] = useState(true);
+
+  // Update URL when parameters change
+  useEffect(() => {
+    const params = new URLSearchParams();
+    params.set('year', year.toString());
+    params.set('month', month.toString());
+    params.set('orgId', orgId.toString());
+    params.set('siteId', siteId.toString());
+    params.set('menuId', menuId.toString());
+    router.replace(`?${params.toString()}`, { scroll: false });
+  }, [year, month, orgId, siteId, menuId, router]);
+
+  // Fetch sites on mount
+  useEffect(() => {
+    fetchSites();
+  }, [orgId]);
+
+  // Fetch menus when site changes
+  useEffect(() => {
+    fetchMenus();
+  }, [orgId, siteId]);
+
+  // Fetch menu data when parameters change
   useEffect(() => {
     fetchMenu();
-  }, [year, month, includeSurrounding]);
+  }, [year, month, includeSurrounding, orgId, siteId, menuId]);
+
+  const fetchSites = async () => {
+    setLoadingSites(true);
+    try {
+      const response = await fetch(`/api/sites?orgId=${orgId}`);
+      if (!response.ok) {
+        throw new Error('Failed to fetch sites');
+      }
+      const data = await response.json();
+      setSites(data.data || []);
+    } catch (err) {
+      console.error('Error fetching sites:', err);
+    } finally {
+      setLoadingSites(false);
+    }
+  };
+
+  const fetchMenus = async () => {
+    setLoadingMenus(true);
+    try {
+      const response = await fetch(`/api/menus?orgId=${orgId}&siteId=${siteId}`);
+      if (!response.ok) {
+        throw new Error('Failed to fetch menus');
+      }
+      const data = await response.json();
+      const menusList = data.data || [];
+      setMenus(menusList);
+
+      // Auto-select lunch menu if current menuId is not in the list
+      if (menusList.length > 0) {
+        const currentMenuExists = menusList.some((m: Menu) => m.id === menuId);
+        if (!currentMenuExists) {
+          const lunchMenu = menusList.find((m: Menu) =>
+            (m.name || m.custom_name || m.public_name || '').toLowerCase().includes('lunch')
+          );
+          setMenuId(lunchMenu ? lunchMenu.id : menusList[0].id);
+        }
+      }
+    } catch (err) {
+      console.error('Error fetching menus:', err);
+    } finally {
+      setLoadingMenus(false);
+    }
+  };
 
   const fetchMenu = async () => {
     setLoading(true);
     setError(null);
     try {
-      const url = `/api/menu?year=${year}&month=${month}&includeSurrounding=${includeSurrounding}`;
+      const url = `/api/menu?year=${year}&month=${month}&includeSurrounding=${includeSurrounding}&orgId=${orgId}&siteId=${siteId}&menuId=${menuId}`;
       const response = await fetch(url);
       if (!response.ok) {
         throw new Error('Failed to fetch menu');
@@ -38,11 +144,18 @@ export default function Home() {
     const currentYear = now.getFullYear();
     const currentMonth = now.getMonth() + 1;
 
-    // If it's the current month, don't include year/month params
-    const baseUrl = `${window.location.origin}/api/calendar`;
-    const url = (year === currentYear && month === currentMonth)
-      ? baseUrl
-      : `${baseUrl}?year=${year}&month=${month}`;
+    const params = new URLSearchParams();
+    params.set('orgId', orgId.toString());
+    params.set('siteId', siteId.toString());
+    params.set('menuId', menuId.toString());
+
+    // Only add year/month if not current
+    if (year !== currentYear || month !== currentMonth) {
+      params.set('year', year.toString());
+      params.set('month', month.toString());
+    }
+
+    const url = `${window.location.origin}/api/calendar?${params.toString()}`;
 
     try {
       await navigator.clipboard.writeText(url);
@@ -58,6 +171,46 @@ export default function Home() {
       <h1 style={{ marginBottom: '2rem' }}>School Menu Calendar</h1>
 
       <div style={{ marginBottom: '2rem' }}>
+        <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap', marginBottom: '1rem' }}>
+          <label>
+            School:
+            <select
+              value={siteId}
+              onChange={(e) => setSiteId(parseInt(e.target.value, 10))}
+              disabled={loadingSites}
+              style={{ marginLeft: '0.5rem', padding: '0.5rem', fontSize: '1rem', minWidth: '200px' }}
+            >
+              {loadingSites ? (
+                <option>Loading...</option>
+              ) : (
+                sites.map((site) => (
+                  <option key={site.id} value={site.id}>
+                    {site.name}
+                  </option>
+                ))
+              )}
+            </select>
+          </label>
+          <label>
+            Menu:
+            <select
+              value={menuId}
+              onChange={(e) => setMenuId(parseInt(e.target.value, 10))}
+              disabled={loadingMenus}
+              style={{ marginLeft: '0.5rem', padding: '0.5rem', fontSize: '1rem', minWidth: '200px' }}
+            >
+              {loadingMenus ? (
+                <option>Loading...</option>
+              ) : (
+                menus.map((menu) => (
+                  <option key={menu.id} value={menu.id}>
+                    {menu.name || menu.custom_name || menu.public_name}
+                  </option>
+                ))
+              )}
+            </select>
+          </label>
+        </div>
         <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap', marginBottom: '1rem' }}>
           <label>
             Year:
