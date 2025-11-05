@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 
 const DEFAULT_ORG_ID = 213;
@@ -19,7 +19,7 @@ interface Menu {
   public_name?: string;
 }
 
-export default function Home() {
+function HomeContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -40,9 +40,15 @@ export default function Home() {
   const [siteId, setSiteId] = useState<number>(
     parseInt(searchParams.get('siteId') || '', 10) || DEFAULT_SITE_ID
   );
-  const [menuId, setMenuId] = useState<number>(
-    parseInt(searchParams.get('menuId') || '', 10) || DEFAULT_MENU_ID
-  );
+  const [menuIds, setMenuIds] = useState<number[]>(() => {
+    const menuIdParams = searchParams.getAll('menuId');
+    if (menuIdParams.length > 0) {
+      return menuIdParams
+        .map((id) => parseInt(id, 10))
+        .filter((id) => !isNaN(id));
+    }
+    return [DEFAULT_MENU_ID];
+  });
   const [copied, setCopied] = useState(false);
   const [includeSurrounding, setIncludeSurrounding] = useState(true);
 
@@ -58,9 +64,10 @@ export default function Home() {
     params.set('month', month.toString());
     params.set('orgId', orgId.toString());
     params.set('siteId', siteId.toString());
-    params.set('menuId', menuId.toString());
+    // Add multiple menuId parameters
+    menuIds.forEach((id) => params.append('menuId', id.toString()));
     router.replace(`?${params.toString()}`, { scroll: false });
-  }, [year, month, orgId, siteId, menuId, router]);
+  }, [year, month, orgId, siteId, menuIds, router]);
 
   // Fetch sites on mount
   useEffect(() => {
@@ -75,7 +82,7 @@ export default function Home() {
   // Fetch menu data when parameters change
   useEffect(() => {
     fetchMenu();
-  }, [year, month, includeSurrounding, orgId, siteId, menuId]);
+  }, [year, month, includeSurrounding, orgId, siteId, menuIds]);
 
   const fetchSites = async () => {
     setLoadingSites(true);
@@ -104,14 +111,16 @@ export default function Home() {
       const menusList = data.data || [];
       setMenus(menusList);
 
-      // Auto-select lunch menu if current menuId is not in the list
+      // Auto-select lunch menu if current menuIds don't exist in the list
       if (menusList.length > 0) {
-        const currentMenuExists = menusList.some((m: Menu) => m.id === menuId);
-        if (!currentMenuExists) {
+        const validMenuIds = menuIds.filter((id) =>
+          menusList.some((m: Menu) => m.id === id)
+        );
+        if (validMenuIds.length === 0) {
           const lunchMenu = menusList.find((m: Menu) =>
             (m.name || m.custom_name || m.public_name || '').toLowerCase().includes('lunch')
           );
-          setMenuId(lunchMenu ? lunchMenu.id : menusList[0].id);
+          setMenuIds(lunchMenu ? [lunchMenu.id] : [menusList[0].id]);
         }
       }
     } catch (err) {
@@ -125,7 +134,15 @@ export default function Home() {
     setLoading(true);
     setError(null);
     try {
-      const url = `/api/menu?year=${year}&month=${month}&includeSurrounding=${includeSurrounding}&orgId=${orgId}&siteId=${siteId}&menuId=${menuId}`;
+      const params = new URLSearchParams();
+      params.set('year', year.toString());
+      params.set('month', month.toString());
+      params.set('includeSurrounding', includeSurrounding.toString());
+      params.set('orgId', orgId.toString());
+      params.set('siteId', siteId.toString());
+      menuIds.forEach((id) => params.append('menuId', id.toString()));
+
+      const url = `/api/menu?${params.toString()}`;
       const response = await fetch(url);
       if (!response.ok) {
         throw new Error('Failed to fetch menu');
@@ -147,7 +164,7 @@ export default function Home() {
     const params = new URLSearchParams();
     params.set('orgId', orgId.toString());
     params.set('siteId', siteId.toString());
-    params.set('menuId', menuId.toString());
+    menuIds.forEach((id) => params.append('menuId', id.toString()));
 
     // Only add year/month if not current
     if (year !== currentYear || month !== currentMonth) {
@@ -191,25 +208,32 @@ export default function Home() {
               )}
             </select>
           </label>
-          <label>
-            Menu:
-            <select
-              value={menuId}
-              onChange={(e) => setMenuId(parseInt(e.target.value, 10))}
-              disabled={loadingMenus}
-              style={{ marginLeft: '0.5rem', padding: '0.5rem', fontSize: '1rem', minWidth: '200px' }}
-            >
-              {loadingMenus ? (
-                <option>Loading...</option>
-              ) : (
-                menus.map((menu) => (
-                  <option key={menu.id} value={menu.id}>
-                    {menu.name || menu.custom_name || menu.public_name}
-                  </option>
-                ))
-              )}
-            </select>
-          </label>
+          <div>
+            <div style={{ marginBottom: '0.5rem', fontWeight: '500' }}>Menus:</div>
+            {loadingMenus ? (
+              <div style={{ marginLeft: '0.5rem' }}>Loading...</div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginLeft: '0.5rem' }}>
+                {menus.map((menu) => (
+                  <label key={menu.id} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={menuIds.includes(menu.id)}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setMenuIds([...menuIds, menu.id]);
+                        } else {
+                          setMenuIds(menuIds.filter((id) => id !== menu.id));
+                        }
+                      }}
+                      style={{ width: '1rem', height: '1rem', cursor: 'pointer' }}
+                    />
+                    <span>{menu.name || menu.custom_name || menu.public_name}</span>
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
         <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap', marginBottom: '1rem' }}>
           <label>
@@ -292,5 +316,13 @@ export default function Home() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function Home() {
+  return (
+    <Suspense fallback={<div style={{ padding: '2rem' }}>Loading...</div>}>
+      <HomeContent />
+    </Suspense>
   );
 }

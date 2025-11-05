@@ -40,6 +40,14 @@ export interface FetchOptions {
   orgId?: number;
   siteId?: number;
   menuId?: number;
+  menuIds?: number[];
   year?: number;
   month?: number;
+}
+
+export interface MenuInfo {
+  id: number;
+  name: string;
+  custom_name?: string;
+  public_name?: string;
 }

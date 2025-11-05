@@ -106,7 +106,7 @@ describe('MenuFetcher', () => {
       // @ts-expect-error - accessing private property for testing
       expect(fetcher.siteId).toBe(1593);
       // @ts-expect-error - accessing private property for testing
-      expect(fetcher.menuId).toBe(114620);
+      expect(fetcher.menuIds).toEqual([114620]);
     });
 
     it('should use provided options', () => {
@@ -120,7 +120,7 @@ describe('MenuFetcher', () => {
       // @ts-expect-error - accessing private property for testing
       expect(fetcher.siteId).toBe(888);
       // @ts-expect-error - accessing private property for testing
-      expect(fetcher.menuId).toBe(777);
+      expect(fetcher.menuIds).toEqual([777]);
     });
   });
 });

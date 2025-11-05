@@ -14,10 +14,20 @@ export async function GET(request: NextRequest) {
   const includeSurrounding = searchParams.get('includeSurrounding') !== 'false';
   const orgId = parseInt(searchParams.get('orgId') || '', 10) || DEFAULT_ORG_ID;
   const siteId = parseInt(searchParams.get('siteId') || '', 10) || DEFAULT_SITE_ID;
-  const menuId = parseInt(searchParams.get('menuId') || '', 10) || DEFAULT_MENU_ID;
+
+  // Support both single menuId and multiple menuId parameters
+  const menuIdParams = searchParams.getAll('menuId');
+  let menuIds: number[];
+  if (menuIdParams.length > 0) {
+    menuIds = menuIdParams
+      .map((id) => parseInt(id, 10))
+      .filter((id) => !isNaN(id));
+  } else {
+    menuIds = [DEFAULT_MENU_ID];
+  }
 
   try {
-    const fetcher = new MenuFetcher({ orgId, siteId, menuId });
+    const fetcher = new MenuFetcher({ orgId, siteId, menuIds });
     const menus = includeSurrounding
       ? await fetcher.fetchMenuWithSurroundingMonths(year, month)
       : await fetcher.fetchMenu(year, month);

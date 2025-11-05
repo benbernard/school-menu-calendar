@@ -13,8 +13,15 @@ export function generateICalFromMenu(menus: DailyMenus, _year: number, _month: n
     // Parse date (format: YYYY-MM-DD)
     const [y, m, d] = dateStr.split('-').map(Number);
 
-    // Build description from categories
+    // Build description from categories, with entree categories first
     const description = Object.entries(dayMenu.categories)
+      .sort(([categoryA], [categoryB]) => {
+        const aIsEntree = categoryA.toLowerCase().includes('entree');
+        const bIsEntree = categoryB.toLowerCase().includes('entree');
+        if (aIsEntree && !bIsEntree) return -1;
+        if (!aIsEntree && bIsEntree) return 1;
+        return 0;
+      })
       .map(([category, items]) => {
         if (items.length === 0) return '';
         return `${category}:\n${items.map((item) => `  - ${item}`).join('\n')}`;

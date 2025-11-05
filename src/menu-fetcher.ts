@@ -8,19 +8,43 @@ const DEFAULT_MENU_ID = 114620;
 export class MenuFetcher {
   private orgId: number;
   private siteId: number;
-  private menuId: number;
+  private menuIds: number[];
 
   constructor(options: FetchOptions = {}) {
     this.orgId = options.orgId ?? DEFAULT_ORG_ID;
     this.siteId = options.siteId ?? DEFAULT_SITE_ID;
-    this.menuId = options.menuId ?? DEFAULT_MENU_ID;
+
+    // Support both single menuId and multiple menuIds
+    if (options.menuIds && options.menuIds.length > 0) {
+      this.menuIds = options.menuIds;
+    } else if (options.menuId) {
+      this.menuIds = [options.menuId];
+    } else {
+      this.menuIds = [DEFAULT_MENU_ID];
+    }
   }
 
-  async fetchMenu(year: number, month: number): Promise<DailyMenus> {
-    const url = `https://menus.healthepro.com/api/organizations/${this.orgId}/menus/${this.menuId}/year/${year}/month/${month}/date_overwrites`;
+  async fetchSingleMenu(menuId: number, year: number, month: number): Promise<DailyMenus> {
+    const url = `https://menus.healthepro.com/api/organizations/${this.orgId}/menus/${menuId}/year/${year}/month/${month}/date_overwrites`;
 
     const data = await this.httpsGet(url);
     return this.parseMenuData(data);
+  }
+
+  async fetchMenu(year: number, month: number): Promise<DailyMenus> {
+    // If only one menu, return it directly without menu name prefix
+    if (this.menuIds.length === 1) {
+      return this.fetchSingleMenu(this.menuIds[0], year, month);
+    }
+
+    // Fetch all menus in parallel
+    const menuDataPromises = this.menuIds.map((menuId) =>
+      this.fetchSingleMenu(menuId, year, month),
+    );
+    const allMenuData = await Promise.all(menuDataPromises);
+
+    // Merge menus
+    return this.mergeMenus(allMenuData);
   }
 
   async fetchMenuWithSurroundingMonths(year: number, month: number): Promise<DailyMenus> {
@@ -45,6 +69,47 @@ export class MenuFetcher {
       ...currentData,
       ...nextData,
     };
+  }
+
+  private mergeMenus(menuDataArray: DailyMenus[]): DailyMenus {
+    const merged: DailyMenus = {};
+
+    menuDataArray.forEach((menuData) => {
+      Object.entries(menuData).forEach(([date, dayMenu]) => {
+        if (!merged[date]) {
+          merged[date] = {
+            date: dayMenu.date,
+            dayOfWeek: dayMenu.dayOfWeek,
+            categories: {},
+          };
+        }
+
+        // Merge categories without prefix and deduplicate
+        Object.entries(dayMenu.categories).forEach(([category, items]) => {
+          if (!merged[date].categories[category]) {
+            merged[date].categories[category] = [];
+          }
+
+          // Add items and deduplicate using Set
+          items.forEach((item) => {
+            if (!merged[date].categories[category].includes(item)) {
+              merged[date].categories[category].push(item);
+            }
+          });
+        });
+
+        // Merge notes
+        if (dayMenu.note) {
+          if (merged[date].note) {
+            merged[date].note += `, ${dayMenu.note}`;
+          } else {
+            merged[date].note = dayMenu.note;
+          }
+        }
+      });
+    });
+
+    return merged;
   }
 
   private httpsGet(url: string, redirectCount = 0): Promise<string> {
