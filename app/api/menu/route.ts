@@ -21,7 +21,12 @@ export async function GET(request: NextRequest) {
       },
     });
   } catch (error) {
-    console.error('Error fetching menu:', error);
+    console.error('[API /api/menu] Error fetching menu:', error);
+    console.error('[API /api/menu] Request parameters:', { year, month, includeSurrounding });
+    if (error instanceof Error) {
+      console.error('[API /api/menu] Error message:', error.message);
+      console.error('[API /api/menu] Error stack:', error.stack);
+    }
     return NextResponse.json(
       { error: 'Failed to fetch menu data' },
       { status: 500 }
